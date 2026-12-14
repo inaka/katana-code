@@ -377,6 +377,17 @@ consult(_Config) ->
     [{'.'}] = ktn_code:consult("{'.'}.\n"),
     [{<<"ble.bla">>}, {"github.com"}] =
         ktn_code:consult("{<<\"ble.bla\">>}.\n{\"github.com\"}.\r\n"),
+
+    %% We explicitly handle the case of `-` because it seems natural to write negative
+    %% numbers this way but, for erl_eval, this is actually `erlang:'-'(1)`. ¨\_(ツ)_/¨
+    [-1] = ktn_code:consult(<<"-1.">>),
+
+    %% We do the same for `+`, but really... who writes config files that way?
+    [10] = ktn_code:consult(<<"+10.">>),
+
+    %% No function calls should be performed while consulting...
+    [{poc, {nlf_call, {os, cmd}, ["echo tiger"]}, {lf_call, a_function, [an_argument]}}] =
+        ktn_code:consult(<<"{poc, os:cmd(\"echo tiger\"), a_function(an_argument)}.">>),
     ok.
 
 -spec beam_to_string(config()) -> ok.

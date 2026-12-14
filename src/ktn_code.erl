@@ -222,9 +222,16 @@ consult(Source) ->
             Expr
         end,
     Parsed = lists:map(ParseFun, Forms),
+    LFHandler = fun(N, A) -> {lf_call, N, A} end,
+    NLFHandler =
+        fun
+            ({erlang, '-'}, [N]) -> -N;
+            ({erlang, '+'}, [N]) -> N;
+            (MF, A) -> {nlf_call, MF, A}
+        end,
     ExprsFun =
         fun(P) ->
-            {value, Value, _} = erl_eval:exprs(P, []),
+            {value, Value, _} = erl_eval:exprs(P, [], {value, LFHandler}, {value, NLFHandler}),
             Value
         end,
     lists:map(ExprsFun, Parsed).
