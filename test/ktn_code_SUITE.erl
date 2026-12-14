@@ -377,6 +377,10 @@ consult(_Config) ->
     [{'.'}] = ktn_code:consult("{'.'}.\n"),
     [{<<"ble.bla">>}, {"github.com"}] =
         ktn_code:consult("{<<\"ble.bla\">>}.\n{\"github.com\"}.\r\n"),
+
+    %% No function calls should be performed while consulting...
+    [{poc, {nlf_call, {os, cmd}, ["echo tiger"]}, {lf_call, a_function, [an_argument]}}] =
+        ktn_code:consult(<<"{poc, os:cmd(\"echo tiger\"), a_function(an_argument)}.">>),
     ok.
 
 -spec beam_to_string(config()) -> ok.
