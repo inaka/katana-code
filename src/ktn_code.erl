@@ -1048,6 +1048,21 @@ to_map({attribute, Attrs, spec, {{Name, Arity}, Types}}) ->
             },
         node_attrs => #{types => to_map(Types)}
     };
+%% A callback has the same shape as a spec, so its types are parsed in the same
+%% way. The raw `value' is kept so that existing consumers keep working.
+to_map({attribute, Attrs, callback, {{Name, Arity}, Types} = Value}) ->
+    #{
+        type => callback,
+        attrs =>
+            #{
+                location => get_location(Attrs),
+                text => get_text(Attrs),
+                value => Value,
+                name => Name,
+                arity => Arity
+            },
+        node_attrs => #{types => to_map(Types)}
+    };
 to_map({attribute, Attrs, Type, Value}) ->
     #{
         type => Type,
