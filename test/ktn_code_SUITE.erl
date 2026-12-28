@@ -16,6 +16,7 @@
     latin1_parse_tree/1,
     parse_macro_in_type/1,
     macro_type_children/1,
+    parse_callback/1,
     to_string/1
 ]).
 
@@ -618,9 +619,52 @@ parse_macro_in_type(_Config) ->
     ),
     ok.
 
+-spec parse_callback(config()) -> ok.
+parse_callback(_Config) ->
+    %% A `-callback' is parsed like a `-spec': it exposes the callback name and
+    %% arity, and its types are parsed into `type' nodes instead of being left
+    %% as a raw abstract form.
+    #{
+        type := callback,
+        attrs := #{name := init, arity := 1},
+        node_attrs := #{types := [_ | _]}
+    } = Init = callback_node(<<"-callback init(Arg :: any()) -> {ok, term()} | ignore.">>),
+    InitTypes = type_names(Init),
+    true = lists:member(any, InitTypes),
+    true = lists:member(term, InitTypes),
+
+    %% Bounded callbacks and callbacks with several arguments get the same treatment.
+    #{attrs := #{name := convert, arity := 2}} =
+        Convert = callback_node(
+            <<"-callback convert(From, To) -> To when From :: integer(), To :: float().">>
+        ),
+    ConvertTypes = type_names(Convert),
+    true = lists:member(integer, ConvertTypes),
+    true = lists:member(float, ConvertTypes),
+
+    %% A macro in the types must not make the parser crash.
+    #{type := root} = ktn_code:parse_tree(<<"-callback init(?T) -> ok.">>),
+
+    %% A `-spec' still has the same shape.
+    #{content := Content} = ktn_code:parse_tree(<<"-spec init(any()) -> ok.">>),
+    [#{type := spec, attrs := #{name := init, arity := 1}}] =
+        [N || N <- Content, ktn_code:type(N) =:= spec],
+    ok.
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Helper
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+callback_node(Source) ->
+    #{content := Content} = ktn_code:parse_tree(Source),
+    [Node] = [N || N <- Content, ktn_code:type(N) =:= callback],
+    Node.
+
+type_names(Node) ->
+    [
+        ktn_code:attr(name, N)
+     || N <- tree_nodes(Node), ktn_code:type(N) =:= type, ktn_code:attr(name, N) =/= undefined
+    ].
 
 type_def_node(Source) ->
     #{content := Content} = ktn_code:parse_tree(Source),
